@@ -1,109 +1,99 @@
 # ziwud
 
-ziwud is a TypeScript utility that inspects version strings for caret diff issues and returns a precise exit code.
+ziwud exists because worktree list on Git repositories kept going wrong in our scripts.
 
-ziwud - caret diff for version strings, in TypeScript
-
+Worktree list checks for Git repositories (python, single file, no dependencies)
 
 ## Documentation
 
-- [Usage guide](./USAGE.md): commands, flags and exit codes
-- [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about caret diff
-- [Changelog](./CHANGELOG.md): what changed in each release
-- [Examples](./EXAMPLES.md): sample inputs and the reports they produce
-- [Releases](https://github.com/gomyx/ziwud/releases) and [wiki](https://github.com/gomyx/ziwud/wiki)
+- [Usage](./USAGE.md)
+- [Design](./DESIGN.md)
 
-## Motivation
-
-Background. Caret ranges treat 0.x versions differently from 1.x and above. On top of that, a leading v is common in tags but not part of the semver grammar.
-
-## Getting it
+## Quick start
 
 ```sh
-npm install github:gomyx/ziwud
-```
-
-Single file, standard library only. Works on Node 20 or newer.
-
-## Running it
-
-```sh
-npx ziwud sample.semver
+python -m ziwud sample.git
 ```
 
 From code:
 
-```ts
-import { run } from "./index";
+```python
+from main import run
 
-process.exitCode = run(["--write", "sample.semver"]);
+code = run(["--stop", "sample.git"])
+raise SystemExit(code)
 ```
 
-Exit codes: 0 clean, 1 findings, 2 unreadable input.
+Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
 
-## Flags
+## The problem
+
+What goes wrong in practice: branch names can contain slashes, which look like paths; and separately, merged branches are not always deleted on the remote.
+
+## Setup
+
+```sh
+pip install git+https://github.com/gomyx/ziwud
+```
+
+Zero dependencies; requires Python 3.10 or newer.
+
+## Checks
+
+- Commit dates and author dates differ after a rebase.
+- Shallow clones hide history that age checks depend on.
+- Tags can be lightweight or annotated, with different metadata.
+
+## Command-line options
 
 | Option | Effect |
 |---|---|
-| `--format ndjson` | one JSON object per finding |
-| `--write` | save a repaired copy as <input>.fixed |
-| `--fail-fast` | stop at the first finding |
-| `--limit N` | inspect at most N versions |
+| `--apply` | write fixes to a new file |
+| `--no-output` | only the exit status matters |
+| `--first N` | check only the first N refs |
 
-## What it catches
+## Not supported
 
-- Leading zeros in numeric fields are invalid.
-- Numeric pre-release identifiers compare numerically, others lexically.
-- Build metadata after + is ignored for precedence.
-- Pre-release versions sort before the release with the same core version.
+No automatic repair of broken refs; they are listed instead.
 
-## Questions
+## Common questions
 
-**How big can inputs be?**
-Inputs are processed version by version, so size is bounded by disk, not memory.
+**Does it touch the original Git repositories?**
+Never. Fixes, if requested, go to a new file.
 
-**Is the ordering deterministic?**
-Findings are ordered by position, then by rule name.
+**Same input, same output?**
+Yes, byte for byte.
 
-**Does it work in pipelines?**
-That is the main use. Check the exit code, or parse the ndjson.
-
-**Will it modify my version strings?**
-No. `--write` creates a separate file and leaves the original alone.
+**Large inputs?**
+It reads refs incrementally, so memory use stays low.
 
 
-## Known gaps
+## Reporting issues
 
-Malformed versions are flagged, not repaired.
+Pull requests should add a test that fails before the fix.
 
-## Helping out
+## Reference
 
-Bug reports with a tiny reproducing version get fixed first.
+Branch names can contain slashes, which look like paths. Merged branches are not always deleted on the remote. Commit dates and author dates differ after a rebase. Shallow clones hide history that age checks depend on. Tags can be lightweight or annotated, with different metadata. Default branch names vary between main, master and others.
 
-## Notes on version strings
-
-Caret ranges treat 0.x versions differently from 1.x and above. A leading v is common in tags but not part of the semver grammar. Leading zeros in numeric fields are invalid. Numeric pre-release identifiers compare numerically, others lexically. Build metadata after + is ignored for precedence. Pre-release versions sort before the release with the same core version.
-
-## Sample output
+## Example run
 
 ```
-ziwud [pass] version #1: caret ranges treat 0.x versions differently from 1.x and abo
-ziwud [note] version #2: a leading v is common in tags but not part of the semver gra
-ziwud [note] version #3: leading zeros in numeric fields are invalid
-ziwud [repair] version #4: numeric pre-release identifiers compare numerically, others 
-ziwud [pass] version #5: build metadata after + is ignored for precedence
-ziwud [pass] version #6: pre-release versions sort before the release with the same c
+[FIXABLE] ziwud ref=1 branch names can contain slashes, which look like paths
+[FIXABLE] ziwud ref=2 merged branches are not always deleted on the remote
+[OK] ziwud ref=3 commit dates and author dates differ after a rebase
+[OK] ziwud ref=4 shallow clones hide history that age checks depend on
+[WARN] ziwud ref=5 tags can be lightweight or annotated, with different metadat
 ```
 
-## Tests
+## How it is tested
 
-Each rule has a fixture under tests/ and an expected report; the runner diffs them exactly. A fixed bug gets a new fixture.
+Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
 
-## Choices made
+## Principles
 
-Strict by default, with flags to loosen. Flags only, no config file. Output is ordered and reproducible.
+Results on stdout, errors on stderr. Everything is a command-line option. Fails closed; options open it up.
 
-## History
+## Releases
 
-- v0.1.0: initial tagged release.
+- No release yet.
